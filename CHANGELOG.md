@@ -20,6 +20,16 @@
 
 </p>
 
+## v1.01.04
+
+## 📋 Fixes
+- Device information is now created in one step. Changing it afterwards (`via_device_id`) is deprecated and will stop working in Home Assistant 2027.12.
+
+## v1.01.03
+
+## 📋 Fixes
+- via_device_id has replaced deprecated via_device, with fallback for older HA versions
+
 ## v1.01.02
 
 ## 📋 Fixes

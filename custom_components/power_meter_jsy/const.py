@@ -13,7 +13,7 @@ DOMAIN = "power_meter_jsy"
 NAME = "Power Meter JSY"
 MANUFACTURER = "Jozef Moravcik"
 MODEL = "JSY-MK-138"
-VERSION = "1.01.02"
+VERSION = "1.01.04"
 DOCUMENTATION_URL = "https://github.com/jozef-moravcik-homeassistant/power-meter-jsy"
 
 # ---------------------------------------------------------------------------

@@ -25,6 +25,7 @@ from homeassistant.const import (
     UnitOfPower,
 )
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
@@ -175,9 +176,26 @@ async def async_setup_entry(
     async_add_entities(entities)
 
 
+# Novšie verzie Home Assistantu používajú via_device_id (via_device je zastarané), staršie ešte via_device
+# (async_get_device_by_identifier existuje práve v tých verziách, ktoré podporujú via_device_id)
+_VIA_DEVICE_ID_SUPPORTED = "via_device_id" in DeviceInfo.__annotations__ and hasattr(
+    dr.DeviceRegistry, "async_get_device_by_identifier")
+
+
 def _power_meter_device_info(
-    entry_id: str, device_name: str, device_model: str, node_entry_id: str | None = None,
+    hass: HomeAssistant, entry_id: str, device_name: str, device_model: str, node_entry_id: str | None = None,
 ) -> DeviceInfo:
+    # Prepojenie so zariadením Modbus Node, cez ktoré merač komunikuje.
+    # DeviceInfo sa vytvorí naraz so všetkými údajmi, dodatočný zápis doň prestane od HA 2027.12 fungovať.
+    via: dict = {}
+    if node_entry_id:
+        if _VIA_DEVICE_ID_SUPPORTED:
+            device_reg = dr.async_get(hass)
+            node_device = device_reg.async_get_device_by_identifier((DOMAIN, node_entry_id), node_entry_id)
+            if node_device is not None:
+                via["via_device_id"] = node_device.id
+        else:
+            via["via_device"] = (DOMAIN, node_entry_id)
     return DeviceInfo(
         identifiers={(DOMAIN, entry_id)},
         name=device_name,
@@ -185,8 +203,7 @@ def _power_meter_device_info(
         model=device_model,
         sw_version=VERSION,
         configuration_url=DOCUMENTATION_URL,
-        # Prepojenie so zariadením Modbus Node, cez ktoré merač komunikuje
-        via_device=(DOMAIN, node_entry_id) if node_entry_id else None,
+        **via,
     )
 
 
@@ -271,7 +288,7 @@ class PowerMeterRawDataSensor(CoordinatorEntity[PowerMeterCoordinator], SensorEn
     @property
     def device_info(self) -> DeviceInfo:
         return _power_meter_device_info(
-            self._entry_id, self._device_name, self._device_model, self.coordinator.modbus_node_entry_id)
+            self.hass, self._entry_id, self._device_name, self._device_model, self.coordinator.modbus_node_entry_id)
 
     @property
     def native_value(self) -> int | None:
@@ -325,7 +342,7 @@ class PowerMeterInfoSensor(CoordinatorEntity[PowerMeterCoordinator], SensorEntit
     @property
     def device_info(self) -> DeviceInfo:
         return _power_meter_device_info(
-            self._entry_id, self._device_name, self._device_model, self.coordinator.modbus_node_entry_id)
+            self.hass, self._entry_id, self._device_name, self._device_model, self.coordinator.modbus_node_entry_id)
 
     @property
     def native_value(self) -> str | float | int | None:
@@ -386,7 +403,7 @@ class PowerMeterTelemetrySensor(CoordinatorEntity[PowerMeterCoordinator], Sensor
     @property
     def device_info(self) -> DeviceInfo:
         return _power_meter_device_info(
-            self._entry_id, self._device_name, self._device_model, self.coordinator.modbus_node_entry_id)
+            self.hass, self._entry_id, self._device_name, self._device_model, self.coordinator.modbus_node_entry_id)
 
     def _voltage_ok(self, data) -> bool:
         """True, ak napätie rovnakého kanála dosahuje minimum pre platné meranie (frekvencia, cos φ)."""
